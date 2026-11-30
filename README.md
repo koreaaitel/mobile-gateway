@@ -23,7 +23,7 @@
 curl -fsSL https://raw.githubusercontent.com/koreaaitel/mobile-gateway/main/scripts/install-release.sh | sudo sh
 ```
 
-특정 버전을 설치하거나 롤백하려면 버전을 지정합니다.
+신규 설치에서 특정 버전을 사용하려면 버전을 지정합니다.
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/koreaaitel/mobile-gateway/main/scripts/install-release.sh | sudo VERSION=0.1.2 sh
