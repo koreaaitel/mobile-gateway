@@ -4,6 +4,20 @@ set -e
 
 case "$1" in
   configure)
+    config_dir=/etc/clawops-gw/asterisk
+    backup_dir="$config_dir/.upgrade-config"
+    if [ -d "$backup_dir" ]; then
+      for filename in chan_mobile.conf pjsip.conf extensions.conf; do
+        saved_file="$backup_dir/$filename"
+        [ -f "$saved_file" ] || [ -L "$saved_file" ] || continue
+        config_file="$config_dir/$filename"
+        # A local configuration written since unpack takes precedence.
+        mv -nT -- "$saved_file" "$config_file"
+        rm -f -- "$saved_file"
+      done
+      rmdir -- "$backup_dir"
+    fi
+
     systemctl daemon-reload || true
     udevadm control --reload-rules || true
 

@@ -1,0 +1,32 @@
+#!/bin/sh
+# ClawOps Mobile Gateway — preinst
+set -e
+
+[ "$1" = upgrade ] || exit 0
+
+config_dir=/etc/clawops-gw/asterisk
+backup_dir="$config_dir/.upgrade-config"
+
+# Keep a previous backup if installing was interrupted before configuration.
+[ ! -d "$backup_dir" ] || exit 0
+
+# Older packages owned the rendered files as ordinary payload. dpkg removes
+# them during unpack when the new package stops shipping them.
+owned_files=$(dpkg-query -L clawops-mobile-gateway)
+stage_dir=
+trap '[ -z "$stage_dir" ] || rm -rf -- "$stage_dir"' EXIT
+
+for filename in chan_mobile.conf pjsip.conf extensions.conf; do
+    config_file="$config_dir/$filename"
+    [ -f "$config_file" ] || [ -L "$config_file" ] || continue
+    printf '%s\n' "$owned_files" | grep -Fxq -- "$config_file" || continue
+
+    if [ -z "$stage_dir" ]; then
+        stage_dir=$(mktemp -d "$config_dir/.upgrade-config.XXXXXX")
+    fi
+    cp -a -- "$config_file" "$stage_dir/"
+done
+
+if [ -n "$stage_dir" ]; then
+    mv -T -- "$stage_dir" "$backup_dir"
+fi

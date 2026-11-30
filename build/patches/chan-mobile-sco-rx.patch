@@ -1,0 +1,78 @@
+--- a/addons/chan_mobile.c
++++ b/addons/chan_mobile.c
+@@ -79,6 +79,8 @@
+ #define MBL_CONFIG_OLD "mobile.conf"
+ 
+ #define DEVICE_FRAME_SIZE 48
++/* The HCI SCO data header has a one-byte payload length. */
++#define SCO_RX_MAX_PAYLOAD 255
+ #define DEVICE_FRAME_FORMAT ast_format_slin
+ #define CHANNEL_FRAME_SIZE 80
+ 
+@@ -131,7 +133,7 @@
+ 	int rfcomm_port;				/* rfcomm port number */
+ 	int rfcomm_socket;				/* rfcomm socket descriptor */
+ 	char rfcomm_buf[256];
+-	char io_buf[CHANNEL_FRAME_SIZE + AST_FRIENDLY_OFFSET];
++	char io_buf[SCO_RX_MAX_PAYLOAD + AST_FRIENDLY_OFFSET];
+ 	struct ast_smoother *bt_out_smoother;			/* our bt_out_smoother, for making 48 byte frames */
+ 	struct ast_smoother *bt_in_smoother;			/* our smoother, for making "normal" CHANNEL_FRAME_SIZEed byte frames */
+ 	int sco_socket;					/* sco socket descriptor */
+@@ -1110,7 +1112,12 @@
+ {
+ 
+ 	struct mbl_pvt *pvt = ast_channel_tech_pvt(ast);
+-	struct ast_frame *fr = &ast_null_frame;
++	struct ast_frame *fr;
++	struct iovec iov = {
++		.iov_base = pvt->io_buf + AST_FRIENDLY_OFFSET,
++		.iov_len = SCO_RX_MAX_PAYLOAD,
++	};
++	struct msghdr msg = { .msg_iov = &iov, .msg_iovlen = 1 };
+ 	int r;
+ 
+ 	ast_debug(3, "*** mbl_read()\n");
+@@ -1134,9 +1141,11 @@
+ 	pvt->fr.data.ptr = pvt->io_buf + AST_FRIENDLY_OFFSET;
+ 
+ 	do {
+-		if ((r = read(pvt->sco_socket, pvt->fr.data.ptr, DEVICE_FRAME_SIZE)) == -1) {
+-			if (errno != EAGAIN && errno != EINTR) {
+-				ast_debug(1, "[%s] read error %d, going to wait for new connection\n", pvt->id, errno);
++		/* SCO is a packet socket: a short buffer discards the rest of the packet. */
++		r = recvmsg(pvt->sco_socket, &msg, MSG_DONTWAIT);
++		if (r <= 0) {
++			if (!r || (errno != EAGAIN && errno != EINTR)) {
++				ast_debug(1, "[%s] SCO disconnected or read error %d, waiting for new connection\n", pvt->id, r ? errno : 0);
+ 				close(pvt->sco_socket);
+ 				pvt->sco_socket = -1;
+ 				ast_channel_set_fd(ast, 0, -1);
+@@ -1144,12 +1153,19 @@
+ 			goto e_return;
+ 		}
+ 
++		if ((msg.msg_flags & MSG_TRUNC) || (r % 2)) {
++			ast_debug(2, "[%s] Ignoring invalid SCO PCM packet (%d bytes, flags %d)\n", pvt->id, r, msg.msg_flags);
++			goto e_return;
++		}
++
+ 		pvt->fr.datalen = r;
+ 		pvt->fr.samples = r / 2;
+ 
+ 		if (pvt->do_alignment_detection)
+ 			do_alignment_detection(pvt, pvt->fr.data.ptr, r);
+ 
++		/* Return at most one frame without leaving a complete frame buffered. */
++		ast_smoother_reconfigure(pvt->bt_in_smoother, r > CHANNEL_FRAME_SIZE ? r : CHANNEL_FRAME_SIZE);
+ 		ast_smoother_feed(pvt->bt_in_smoother, &pvt->fr);
+ 		fr = ast_smoother_read(pvt->bt_in_smoother);
+ 	} while (fr == NULL);
+@@ -1161,7 +1177,7 @@
+ 
+ e_return:
+ 	ast_mutex_unlock(&pvt->lock);
+-	return fr;
++	return &ast_null_frame;
+ }
+ 
+ static int mbl_write(struct ast_channel *ast, struct ast_frame *frame)

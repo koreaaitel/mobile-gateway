@@ -29,6 +29,16 @@ curl -fsSL https://raw.githubusercontent.com/koreaaitel/mobile-gateway/main/scri
 curl -fsSL https://raw.githubusercontent.com/koreaaitel/mobile-gateway/main/scripts/install-release.sh | sudo VERSION=0.1.2 sh
 ```
 
+### 기존 설치 업데이트
+
+통화가 없는 시간에 위 설치 명령을 다시 실행합니다. 패키지 설치가 끝나면
+게이트웨이 서비스를 재시작해 새 버전을 적용합니다.
+
+```sh
+sudo systemctl restart clawops-asterisk
+dpkg-query -W clawops-mobile-gateway
+```
+
 ## 설치 후
 
 같은 네트워크의 PC 에서 브라우저로 관리 화면을 엽니다.
