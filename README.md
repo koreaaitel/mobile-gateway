@@ -23,10 +23,20 @@
 curl -fsSL https://raw.githubusercontent.com/koreaaitel/mobile-gateway/main/scripts/install-release.sh | sudo sh
 ```
 
-특정 버전을 설치하거나 롤백하려면 버전을 지정합니다.
+신규 설치에서 특정 버전을 사용하려면 버전을 지정합니다.
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/koreaaitel/mobile-gateway/main/scripts/install-release.sh | sudo VERSION=0.1.2 sh
+```
+
+### 기존 설치 업데이트
+
+통화가 없는 시간에 위 설치 명령을 다시 실행합니다. 패키지 설치가 끝나면
+게이트웨이 서비스를 재시작해 새 버전을 적용합니다.
+
+```sh
+sudo systemctl restart clawops-asterisk
+dpkg-query -W clawops-mobile-gateway
 ```
 
 ## 설치 후

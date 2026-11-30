@@ -60,6 +60,10 @@ RUN --mount=type=cache,target=/var/cache/clawops-dl \
       tar xzf "$F"
 WORKDIR /usr/src/asterisk-${ASTERISK_VERSION}
 
+# Preserve full Bluetooth SCO packets before Asterisk packetizes the received PCM.
+COPY build/patches/chan-mobile-sco-rx.patch /tmp/chan-mobile-sco-rx.patch
+RUN patch --batch --fuzz=0 -p1 < /tmp/chan-mobile-sco-rx.patch
+
 # vendored prefix + bundled pjproject(2.17).
 RUN ./configure \
       --prefix=${PREFIX} \
@@ -127,10 +131,14 @@ RUN set -eux; \
     install -m0755 /agent-bin/clawops-agent "/pkgroot${PREFIX}/bin/clawops-agent"; \
     # 템플릿은 astetcdir(sysconfdir/asterisk) 에 둔다 — asterisk 가 실제로 읽는 위치.
     cp /files/config/*.tmpl     "/pkgroot${SYSCONFDIR}/asterisk/"; \
+    # Provisioned configs belong to the gateway, not to the package. \
+    rm -f "/pkgroot${SYSCONFDIR}/asterisk/chan_mobile.conf" \
+          "/pkgroot${SYSCONFDIR}/asterisk/pjsip.conf" \
+          "/pkgroot${SYSCONFDIR}/asterisk/extensions.conf"; \
     sed -e "s/@VERSION@/${PKG_VERSION}/" -e "s/@ARCH@/${TARGETARCH}/" \
         /debian-meta/control.in > /pkgroot/DEBIAN/control; \
-    cp /debian-meta/postinst /debian-meta/prerm /pkgroot/DEBIAN/; \
-    chmod 0755 /pkgroot/DEBIAN/postinst /pkgroot/DEBIAN/prerm; \
+    cp /debian-meta/preinst /debian-meta/postinst /debian-meta/prerm /pkgroot/DEBIAN/; \
+    chmod 0755 /pkgroot/DEBIAN/preinst /pkgroot/DEBIAN/postinst /pkgroot/DEBIAN/prerm; \
     dpkg-deb --build --root-owner-group /pkgroot \
       "/out/clawops-mobile-gateway_${PKG_VERSION}_${TARGETARCH}.deb"; \
     ls -la /out
