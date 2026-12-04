@@ -4,13 +4,23 @@
 
 Mobile Gateway forwards incoming calls from a USB-connected Galaxy's cellular SIM to the AI agent selected in the KoreaAITel console. The live test used a **Galaxy S22 (SM-S901N), Android 16 / One UI 8.0, and a Linux ARM64 gateway**. Use a voice-enabled SIM and a USB data cable. Call audio support depends on the phone and firmware.
 
-> This guide covers a Mobile Gateway test build that includes **Android USB**. The public package currently documented in the installation guide uses Bluetooth. To follow the USB procedure, start with a build that shows **Android USB** under **Phone connection**.
+> Android USB requires **Mobile Gateway 0.1.9 or later** and Linux with Python 3.11 or later, such as Debian 12 or Ubuntu 24.04.
 
 ```text
 Caller → Galaxy SIM → USB-C cable → Mobile Gateway → KoreaAITel AI agent
 ```
 
-## 1. Enable USB debugging on the Galaxy
+## 1. Install the public package
+
+Run the installer on the Linux gateway. It downloads the package for your architecture and verifies the release checksum.
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/koreaaitel/mobile-gateway/main/scripts/install-release.sh | sudo sh
+```
+
+Note the address of the local gateway console printed by the installer.
+
+## 2. Enable USB debugging on the Galaxy
 
 1. Open **Settings → About phone → Software information** and tap **Build number** seven times. Unlock the phone if prompted.
 2. Return to Settings and turn on **Developer options → USB debugging**.
@@ -21,7 +31,7 @@ Caller → Galaxy SIM → USB-C cable → Mobile Gateway → KoreaAITel AI agent
 3. Connect the unlocked phone to the Linux host using the data cable. On the first connection to a new host, verify the host and approve **Allow USB debugging?** on the phone. [Samsung developer guide](https://developer.samsung.com/mobile/galaxy-sdk-getting-started.html) · [Android ADB documentation](https://developer.android.com/tools/adb)
 4. Run `adb devices -l` with the account and ADB server used by the gateway. The phone should show as `device`. For `unauthorized`, check the phone for the approval prompt. If the list is empty, check the cable and Linux USB permissions.
 
-## 2. Enroll the KoreaAITel mobile gateway
+## 3. Enroll the KoreaAITel mobile gateway
 
 1. Select your organization in the [KoreaAITel console](https://platform.koreaaitel.com/) and open **Labs → Mobile Gateway → Register gateway**.
 2. Open the local gateway console, normally at `http://<gateway-ip>:8088` from the same network. Enter the registration token in the first setup step.
@@ -32,7 +42,7 @@ Caller → Galaxy SIM → USB-C cable → Mobile Gateway → KoreaAITel AI agent
 
 ![SIM verification complete with the number cropped out](images/android-usb/gateway-sim-verified.jpg)
 
-## 3. Route the SIM number to the AI agent
+## 4. Route the SIM number to the AI agent
 
 1. In the same console organization, open **Phone numbers → My numbers** and select the enrolled SIM number.
 2. Under **Incoming calls**, choose **AI agent** and select the agent that should answer.
@@ -40,7 +50,7 @@ Caller → Galaxy SIM → USB-C cable → Mobile Gateway → KoreaAITel AI agent
 
 ![A managed AI agent selected as the incoming route](images/android-usb/kat-inbound-agent.jpg)
 
-## 4. Verify with a live call
+## 5. Verify with a live call
 
 Leave the Galaxy plugged in and call its SIM number from another phone. Let the AI answer and listen for its greeting on the calling phone. Say a short test phrase and ask the agent to repeat it. When the call ends, verify that the console marks it **Completed** and that its channels have cleared in local Asterisk.
 
