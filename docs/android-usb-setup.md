@@ -1,6 +1,6 @@
 # Mobile Gateway에 갤럭시를 Android USB로 연결하기
 
-[Mobile Gateway 설치 가이드](mobile-gateway-install.md) · [한국AI통신 콘솔](https://platform.koreaaitel.com/)
+[English](android-usb-setup.en.md) · [Mobile Gateway 설치 가이드](mobile-gateway-install.md) · [한국AI통신 콘솔](https://platform.koreaaitel.com/)
 
 갤럭시의 셀룰러 SIM을 USB 데이터 케이블로 Linux 장비에 연결합니다. Mobile Gateway가 SIM 번호로 걸려 온 전화를 한국AI통신으로 전달하고, 콘솔에서 지정한 AI 에이전트가 받습니다. 휴대폰 연결 방식으로 **Android USB**를 사용하므로 블루투스 페어링은 필요 없습니다.
 
