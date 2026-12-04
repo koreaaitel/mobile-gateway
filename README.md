@@ -32,12 +32,7 @@ curl -fsSL https://raw.githubusercontent.com/koreaaitel/mobile-gateway/main/scri
 ### 기존 설치 업데이트
 
 통화가 없는 시간에 위 설치 명령을 다시 실행합니다. 패키지 설치가 끝나면
-게이트웨이 서비스를 재시작해 새 버전을 적용합니다.
-
-```sh
-sudo systemctl restart clawops-asterisk
-dpkg-query -W clawops-mobile-gateway
-```
+관리 화면에서 **서비스 시작 → 재시작**을 눌러 새 버전을 적용합니다.
 
 ## 설치 후
 
@@ -47,9 +42,9 @@ dpkg-query -W clawops-mobile-gateway
 http://<장비 IP>:8088
 ```
 
-화면의 5단계를 따라가면 연결이 끝납니다.
+관리 화면에서 아래 순서로 설정합니다.
 
-**한국AI통신 연결** → **블루투스 페어링** → **번호 검증** → **장치 설정** → **서비스 시작**
+**게이트웨이 등록** → **블루투스 페어링** → **번호 검증** → **서비스 시작**
 
 화면별 자세한 안내는 **[설치 가이드](docs/mobile-gateway-install.md)** 를 참고하세요.
 
@@ -58,4 +53,4 @@ http://<장비 IP>:8088
 
 ## 문의
 
-[한국AI통신 콘솔](https://platform.claw-ops.com) 또는 hello@claw-ops.com
+[한국AI통신 콘솔](https://platform.koreaaitel.com) 또는 hello@koreaaitel.com
