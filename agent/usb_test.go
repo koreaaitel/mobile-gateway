@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -64,6 +65,25 @@ func TestProvisioningUsesOnlySelectedTransport(t *testing.T) {
 	for _, file := range []string{usbDeviceMap, "android_usb.conf"} {
 		if _, err := os.Stat(filepath.Join(dir, file)); !os.IsNotExist(err) {
 			t.Fatalf("Bluetooth mode left stale USB config: %s", file)
+		}
+	}
+}
+
+func TestCallerIDPermissionResponse(t *testing.T) {
+	status := callerIDStatus{Installed: true, Bundled: true}
+	for _, tc := range []struct {
+		json           string
+		phone, log, ok bool
+	}{
+		{`{"phone":true,"call_log":false,"bundled":false}`, true, false, true},
+		{`{"phone":false,"call_log":true}`, false, true, true},
+		{`{"phone":true}`, false, false, false},
+		{`{"phone":"true","call_log":true}`, false, false, false},
+	} {
+		next := status
+		output := "Result: Bundle[{payload=" + base64.RawURLEncoding.EncodeToString([]byte(tc.json)) + "}]"
+		if decoded := decodeCallerIDStatus(output, &next); decoded != tc.ok || next.Phone != tc.phone || next.CallLog != tc.log || !next.Bundled || !next.Installed {
+			t.Fatalf("unexpected permission result for %s: %+v (parsed %t)", tc.json, next, decoded)
 		}
 	}
 }

@@ -49,6 +49,15 @@ jobs:
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
       - name: Resolve package version
         run: echo "PKG_VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+      - name: Prepare Android release signing files
+        env:
+          CALLER_KEYSTORE: ${{ secrets.ANDROID_CALLER_ID_KEYSTORE }}
+          CALLER_PASSWORD: ${{ secrets.ANDROID_CALLER_ID_PASSWORD }}
+        run: |
+          umask 077
+          test -n "$CALLER_KEYSTORE" && test -n "$CALLER_PASSWORD"
+          printf '%s' "$CALLER_KEYSTORE" | base64 --decode > "$RUNNER_TEMP/caller-id.p12"
+          printf '%s\n' "$CALLER_PASSWORD" > "$RUNNER_TEMP/caller-id.password"
       - name: Build ${{ matrix.arch }} package
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
@@ -56,10 +65,18 @@ jobs:
           file: build/Dockerfile
           target: artifact
           platforms: linux/${{ matrix.arch }}
-          build-args: PKG_VERSION=${{ env.PKG_VERSION }}
+          build-args: |
+            PKG_VERSION=${{ env.PKG_VERSION }}
+            CALLER_RELEASE_SIGNING=yes
+          secret-files: |
+            caller_keystore=${{ runner.temp }}/caller-id.p12
+            caller_password=${{ runner.temp }}/caller-id.password
           outputs: type=local,dest=dist
           cache-from: type=gha,scope=${{ matrix.arch }}
           cache-to: type=gha,mode=max,scope=${{ matrix.arch }}
+      - name: Remove Android signing files
+        if: always()
+        run: rm -f "$RUNNER_TEMP/caller-id.p12" "$RUNNER_TEMP/caller-id.password"
       - name: Install and check package on Debian 12
         run: |
           docker run --rm -v "$PWD/dist:/dist:ro" debian:12-slim sh -eu -c '
@@ -72,6 +89,7 @@ jobs:
               ldd "/opt/clawops-gw/lib/asterisk/modules/$module.so" > /tmp/module-libraries
               if grep -F "not found" /tmp/module-libraries; then exit 1; fi
             done
+            test -s /opt/clawops-gw/lib/android-usb/caller-id.apk
             adb version
             python3 /opt/clawops-gw/lib/android-usb/asterisk-gateway.py --help >/dev/null
           '

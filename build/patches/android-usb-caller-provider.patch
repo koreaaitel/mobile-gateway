@@ -1,0 +1,21 @@
+--- a/sms_gateway.py
++++ b/sms_gateway.py
+@@ -20,8 +20,18 @@
+ 
+ async def companion_call(adb, target, method, argument=None):
+     command = ["shell", "content", "call", "--uri", PROVIDER, "--method", method]
++    if method == "caller_id" and os.environ.get("CLAWOPS_CALLER_ID_PROVIDER"):
++        command[4] = os.environ["CLAWOPS_CALLER_ID_PROVIDER"]
++        try:
++            return await _companion_response(adb, target, command)
++        except (RuntimeError, SmsError, ValueError):
++            command[4] = PROVIDER  # An existing standalone companion can still supply caller ID.
+     if argument is not None:
+         command.extend(("--arg", str(argument)))
++    return await _companion_response(adb, target, command)
++
++
++async def _companion_response(adb, target, command):
+     response = await adb(target, *command, timeout=5)
+     payload = re.fullmatch(rb"(?:Result: )?Bundle\[\{payload=([A-Za-z0-9_-]+)\}\]", response)
+     if not payload:

@@ -4,7 +4,7 @@
 
 Mobile Gateway forwards incoming calls from a USB-connected Galaxy's cellular SIM to the AI agent selected in the KoreaAITel console. The live test used a **Galaxy S22 (SM-S901N), Android 16 / One UI 8.0, and a Linux ARM64 gateway**. Use a voice-enabled SIM and a USB data cable. Call audio support depends on the phone and firmware.
 
-> Android USB requires **Mobile Gateway 0.1.9 or later** and Linux with Python 3.11 or later, such as Debian 12 or Ubuntu 24.04.
+> Android USB calling requires **Mobile Gateway 0.1.9 or later**. Caller ID setup in the console requires **0.1.10 or later**. Use Linux with Python 3.11 or later, such as Debian 12 or Ubuntu 24.04.
 
 ```text
 Caller → Galaxy SIM → USB-C cable → Mobile Gateway → KoreaAITel AI agent
@@ -41,6 +41,12 @@ Note the address of the local gateway console printed by the installer.
 ![Android USB selected with the Galaxy in use](images/android-usb/gateway-usb.jpg)
 
 ![SIM verification complete with the number cropped out](images/android-usb/gateway-sim-verified.jpg)
+
+## Show the incoming caller's number
+
+After selecting the Galaxy under **Phone connection → Android USB**, choose **Install app and grant permissions** (앱 설치 및 권한 허용). The gateway uses ADB to install the bundled companion on that phone and requests the **Phone** and **Call logs** permissions. Make sure both show as granted. Use **Check permissions** (권한 확인) to confirm the status later.
+
+Caller ID setup is optional for AI answering and two-way audio. If setup fails, unlock the Galaxy and check USB debugging authorization and the phone's installation policy. Caller ID requires a number provided by the carrier.
 
 ## 4. Route the SIM number to the AI agent
 

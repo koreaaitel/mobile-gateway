@@ -9,6 +9,7 @@ Type=simple
 RuntimeDirectory=clawops-android-usb
 RuntimeDirectoryMode=0750
 Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=CLAWOPS_CALLER_ID_PROVIDER=content://com.koreaaitel.gateway.callerid.bridge/access
 ExecCondition=/usr/bin/python3 -c "import sys; sys.exit(sys.version_info < (3, 11))"
 ExecStart=/usr/bin/python3 /opt/clawops-gw/lib/android-usb/asterisk-gateway.py --devices /etc/clawops-gw/asterisk/android-usb-devices.json --socket /run/clawops-android-usb/calls.sock --outbound-socket /run/clawops-android-usb/outbound.sock --helper-jar /opt/clawops-gw/lib/android-usb/phonebridge-helper.jar --caller-id
 Restart=on-failure

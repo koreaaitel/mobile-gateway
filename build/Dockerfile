@@ -28,7 +28,7 @@ ARG ANDROID_USB_REV=52619eef875d0b16421e2a1e49b4375b851a6687
 ENV DEBIAN_FRONTEND=noninteractive
 ENV ANDROID_HOME=/opt/android-sdk
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    ca-certificates git wget unzip patch openjdk-17-jdk-headless
+    ca-certificates git wget unzip patch openjdk-17-jdk-headless aapt zipalign zip
 WORKDIR /usb
 RUN git init -q \
     && git remote add origin https://github.com/koreaaitel/chan-android-usb.git \
@@ -54,6 +54,17 @@ RUN --mount=type=cache,target=/var/cache/android-sdk,sharing=locked \
         /usb/.build/PhoneBridge/android/helper/phonebridge-helper.jar /usb-assets/; \
     install -m0644 /usb/LICENSE /usb/LICENSES/GPL-2.0-only.txt /usb/THIRD_PARTY_NOTICES.md /usb-assets/; \
     install -m0644 /usb/.build/PhoneBridge/LICENSE-MIT /usb-assets/PhoneBridge-LICENSE-MIT
+
+FROM usb-helper AS caller-id
+ARG PKG_VERSION
+ARG CALLER_RELEASE_SIGNING=no
+RUN apt-get update && apt-get install -y --no-install-recommends android-framework-res
+COPY android/caller-id/ /caller-id/
+COPY build/patches/android-usb-caller-provider.patch /caller-id/provider.patch
+RUN --mount=type=secret,id=caller_keystore --mount=type=secret,id=caller_password \
+    patch --batch --fuzz=0 -p1 < /caller-id/provider.patch \
+    && install -m0644 /usb/sms_gateway.py /usb-assets/sms_gateway.py \
+    && sh /caller-id/build.sh /usb /usb-assets/caller-id.apk "${PKG_VERSION}"
 
 # ── Stage 1: builder ─────────────────────────────────────────────────────────
 FROM ${BUILD_BASE} AS builder
@@ -155,7 +166,7 @@ COPY --from=builder /stage /pkgroot
 COPY packaging/deb/ /debian-meta/
 COPY files/ /files/
 COPY --from=agent-builder /out/clawops-agent /agent-bin/clawops-agent
-COPY --from=usb-helper /usb-assets /pkgroot${PREFIX}/lib/android-usb
+COPY --from=caller-id /usb-assets /pkgroot${PREFIX}/lib/android-usb
 
 RUN set -eux; \
     install -d /pkgroot/usr/lib/systemd/system /pkgroot/usr/lib/udev/rules.d \

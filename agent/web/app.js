@@ -126,9 +126,49 @@ async function configurePhone(transport, serial = "") {
 $("#mode-bluetooth").addEventListener("click", () => configurePhone("bluetooth"));
 $("#mode-usb").addEventListener("click", () => configurePhone("usb"));
 
+let callerIDDevice = "";
+let callerIDBusy = false;
+
+async function checkCallerID(install = false) {
+  if (callerIDBusy || !callerIDDevice) return;
+  callerIDBusy = true;
+  const serial = callerIDDevice;
+  $("#caller-id-install").disabled = true;
+  $("#caller-id-check").disabled = true;
+  setMessage("#caller-id-result", install ? "보조 앱 설치 및 권한 설정 중…" : "권한 확인 중…");
+  try {
+    const options = install ? { method: "POST", body: JSON.stringify({ confirm: true }) } : undefined;
+    const { ok, body } = await api("/api/phone/caller-id", options);
+    if (serial !== callerIDDevice) return;
+    if (!ok) return setMessage("#caller-id-result", body.error || "발신번호 설정을 확인하지 못했습니다.", "error");
+    if (!body.connected) return setMessage("#caller-id-result", "선택한 휴대폰의 USB 연결을 확인하세요.");
+    if (!body.bundled) return setMessage("#caller-id-result", "보조 앱이 포함된 게이트웨이 패키지가 필요합니다.", "error");
+    if (!body.installed) return setMessage("#caller-id-result", "보조 앱 설치 전");
+    if (!body.readable) return setMessage("#caller-id-result", "보조 앱의 권한 상태에 접근할 수 없습니다. 갤럭시의 연결 상태를 확인하세요.", "error");
+    const message = `전화 권한 ${body.phone ? "허용됨" : "미허용"} · 통화기록 권한 ${body.call_log ? "허용됨" : "미허용"}`;
+    setMessage("#caller-id-result", message, body.phone && body.call_log ? "ok" : "error");
+  } catch {
+    if (serial === callerIDDevice) setMessage("#caller-id-result", "게이트웨이 연결을 확인하고 다시 시도하세요.", "error");
+  } finally {
+    callerIDBusy = false;
+    $("#caller-id-install").disabled = false;
+    $("#caller-id-check").disabled = false;
+    if (serial !== callerIDDevice && callerIDDevice) void checkCallerID();
+  }
+}
+
+$("#caller-id-install").addEventListener("click", () => checkCallerID(true));
+$("#caller-id-check").addEventListener("click", () => checkCallerID());
+
 function renderUSB(body) {
   const selected = body.config?.provisioning?.usb_serial;
   const devices = body.usb?.devices || [];
+  const readyDevice = body.usb?.ready ? selected : "";
+  $("#caller-id-setup").hidden = !readyDevice;
+  if (callerIDDevice !== readyDevice) {
+    callerIDDevice = readyDevice;
+    if (readyDevice) void checkCallerID();
+  }
   const key = JSON.stringify([selected, devices, body.usb?.available]);
   if (key === usbListKey) return;
   usbListKey = key;
@@ -165,6 +205,7 @@ function updateJourney(body) {
   $("#bluetooth-controls").hidden = usb;
   $("#usb-controls").hidden = !usb;
   if (usb) renderUSB(body);
+  else callerIDDevice = "";
   const provisioned = Boolean(body.config?.provisioned);
   const running = body.service?.active === "active" && (usb ? body.usb?.running : body.chan_mobile?.running);
   // "정상 운영" = 서비스가 떠 있는 것만으로는 부족하다. 번호 검증을 통과해(DID 확정) ClawOps 가
