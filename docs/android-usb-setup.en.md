@@ -46,7 +46,9 @@ Note the address of the local gateway console printed by the installer.
 
 After selecting the Galaxy under **Phone connection → Android USB**, choose **Install app and grant permissions** (앱 설치 및 권한 허용). The gateway uses ADB to install the bundled companion on that phone and requests the **Phone** and **Call logs** permissions. Make sure both show as granted. Use **Check permissions** (권한 확인) to confirm the status later.
 
-Caller ID setup is optional for AI answering and two-way audio. If setup fails, unlock the Galaxy and check USB debugging authorization and the phone's installation policy. Caller ID requires a number provided by the carrier.
+![Android USB setup showing both Phone and Call logs permissions granted](images/android-usb/gateway-caller-id.jpg)
+
+When upgrading an existing gateway, restart the service before verifying caller ID with a live call. Caller ID setup is optional for AI answering and two-way audio. If setup fails, unlock the Galaxy and check USB debugging authorization and the phone's installation policy. Caller ID requires a number provided by the carrier.
 
 ## 4. Route the SIM number to the AI agent
 
