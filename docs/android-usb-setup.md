@@ -74,6 +74,16 @@ curl -fsSL https://raw.githubusercontent.com/koreaaitel/mobile-gateway/main/scri
 
 ![실제 착신 시험에서 발신자의 문구와 AI 답변이 기록된 전사](images/android-usb/kat-test-transcript.jpg)
 
+## API로 전화 걸고 문자 보내기
+
+API 연동을 지원하는 패키지와 플랫폼이 설치된 환경에서 Android USB로 번호 검증을 완료합니다. 이전 버전에서 등록한 게이트웨이는 새 등록 토큰으로 다시 등록해야 합니다.
+
+1. 통화 발신은 \`POST /v1/accounts/{accountId}/calls\`의 \`From\`에 검증된 010 번호를 넣습니다. \`To\`는 국내 전화번호입니다. 기존 \`AgentId\`, \`Url\`, \`CallFlowId\` 사용법과 통화 조회·종료 API를 그대로 사용합니다.
+2. 문자 기능을 쓰려면 **휴대폰 연결 → Android USB**에서 **SMS·LMS 발송 및 착신 문자를 한국AI통신에 기록하도록 허용**을 선택하고 **앱 설치 및 권한 허용**을 누릅니다. **권한 확인**에서 문자 권한이 **허용됨**인지 확인합니다. 듀얼 SIM 휴대폰의 기본 문자·통화 SIM은 검증한 SIM으로 지정합니다.
+3. 검증한 010 번호를 콘솔에서 문자 발신번호로 등록해 승인을 받은 뒤, \`POST /v1/accounts/{accountId}/messages\`에 \`From\`, \`To\`, \`Body\`를 전달합니다. \`Type\`은 \`sms\` 또는 제목·첨부가 없는 \`lms\`를 사용할 수 있습니다.
+4. 갤럭시가 받은 SMS·LMS는 콘솔 **문자 기록**과 Messages 조회 API에 나타납니다. 기존 \`message.received\` 웹훅을 사용할 수 있습니다. 통신사 접수와 상대 단말 배송은 별도 상태입니다.
+
+
 ## 연결이 안 될 때
 
 | 증상 | 확인할 항목 |

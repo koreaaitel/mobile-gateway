@@ -26,6 +26,7 @@ type callerIDStatus struct {
 	Readable  bool `json:"readable"`
 	Phone     bool `json:"phone"`
 	CallLog   bool `json:"call_log"`
+	SMS       bool `json:"sms"`
 }
 
 func decodeCallerIDStatus(output string, status *callerIDStatus) bool {
@@ -40,11 +41,13 @@ func decodeCallerIDStatus(output string, status *callerIDStatus) bool {
 	var permissions struct {
 		Phone   *bool `json:"phone"`
 		CallLog *bool `json:"call_log"`
+		SMS     bool  `json:"sms"`
 	}
 	if json.Unmarshal(data, &permissions) != nil || permissions.Phone == nil || permissions.CallLog == nil {
 		return false
 	}
 	status.Phone, status.CallLog = *permissions.Phone, *permissions.CallLog
+	status.SMS = permissions.SMS
 	return true
 }
 
@@ -100,6 +103,7 @@ func (s *Server) handleCallerIDSetup(w http.ResponseWriter, r *http.Request) {
 	}
 	var body struct {
 		Confirm bool `json:"confirm"`
+		SMS     bool `json:"sms"`
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 1024)
 	if !strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") ||
@@ -128,7 +132,11 @@ func (s *Server) handleCallerIDSetup(w http.ResponseWriter, r *http.Request) {
 	}
 	// ADB install permits the installer's restricted-permission allowlist. Device policy can still
 	// reject a grant, so verify the app's effective permissions instead of trusting CLI exit codes.
-	for _, permission := range []string{"android.permission.READ_PHONE_STATE", "android.permission.READ_CALL_LOG"} {
+	permissions := []string{"android.permission.READ_PHONE_STATE", "android.permission.READ_CALL_LOG"}
+	if body.SMS {
+		permissions = append(permissions, "android.permission.SEND_SMS", "android.permission.RECEIVE_SMS", "android.permission.READ_SMS")
+	}
+	for _, permission := range permissions {
 		run(8*time.Second, "adb", "-s", p.USBSerial, "shell", "pm", "grant", "--user", "0", callerIDPackage, permission)
 	}
 	out, ok = run(8*time.Second, "adb", "-s", p.USBSerial, "shell", "am", "start", "--user", "0", "-n", callerIDPackage+"/dev.clawcall.usbsms.ActivateActivity")

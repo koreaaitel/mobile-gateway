@@ -31,6 +31,9 @@ public final class CallerIdProvider extends ContentProvider {
                 case "status":
                     result.put("phone", granted(context, Manifest.permission.READ_PHONE_STATE));
                     result.put("call_log", granted(context, Manifest.permission.READ_CALL_LOG));
+                    result.put("sms", granted(context, Manifest.permission.SEND_SMS)
+                            && granted(context, Manifest.permission.RECEIVE_SMS)
+                            && granted(context, Manifest.permission.READ_SMS));
                     break;
                 case "caller_id":
                     result.put("number", IncomingCaller.takeNumber(context));
