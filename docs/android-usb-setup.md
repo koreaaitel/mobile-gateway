@@ -1,0 +1,66 @@
+# Mobile Gateway에 갤럭시를 Android USB로 연결하기
+
+[Mobile Gateway 설치 가이드](mobile-gateway-install.md) · [한국AI통신 콘솔](https://platform.koreaaitel.com/)
+
+갤럭시의 셀룰러 SIM을 USB 데이터 케이블로 Linux 장비에 연결합니다. Mobile Gateway가 SIM 번호로 걸려 온 전화를 한국AI통신으로 전달하고, 콘솔에서 지정한 AI 에이전트가 받습니다. 휴대폰 연결 방식으로 **Android USB**를 사용하므로 블루투스 페어링은 필요 없습니다.
+
+```text
+다른 전화기 → 갤럭시 SIM → USB-C 케이블 → Mobile Gateway → 한국AI통신 AI 에이전트
+```
+
+> 이 가이드는 **Android USB를 포함한 시험 빌드** 기준입니다. 현재 공개 설치 가이드의 패키지는 블루투스 연결용입니다. 아래 설정을 시작하려면 Mobile Gateway 관리 화면의 **휴대폰 연결**에 **Android USB** 옵션이 표시되는 빌드가 필요합니다.
+
+## 1. 준비물
+
+- Android USB를 지원하는 Mobile Gateway가 설치된 Linux 장비
+- 음성 통화가 되는 SIM이 꽂힌 Android 휴대폰과 USB 데이터 케이블
+- **실험실 → 모바일 게이트웨이**에 접근할 수 있는 한국AI통신 조직과 통화를 받을 AI 에이전트
+
+실통화는 **갤럭시 S22(SM-S901N), Android 16·One UI 8.0, Linux ARM64**에서 검증했습니다. 통화 오디오 리디렉션은 Android 13 이상에서 기종과 펌웨어에 따라 지원 여부가 달라집니다.
+
+## 2. 갤럭시에서 USB 디버깅 켜기
+
+1. 갤럭시에서 **설정 → 휴대전화 정보 → 소프트웨어 정보**를 엽니다. **빌드번호**를 일곱 번 누르고 잠금 해제를 요청하면 인증합니다.
+2. 설정 첫 화면으로 돌아가 **개발자 옵션 → USB 디버깅**을 켭니다.
+3. 휴대폰 잠금을 풀어 둔 채 Linux 장비에 데이터 케이블로 연결합니다. 새 호스트에 처음 연결하면 휴대폰에 **USB 디버깅을 허용하시겠습니까?**가 표시됩니다. 연결한 장비를 확인하고 허용합니다. [Samsung 설정 안내](https://developer.samsung.com/mobile/galaxy-sdk-getting-started.html) · [Android ADB 안내](https://developer.android.com/tools/adb)
+
+<img src="images/android-usb/galaxy-build-number.png" alt="갤럭시 S22 소프트웨어 정보의 빌드번호" width="390">
+<img src="images/android-usb/galaxy-usb-debugging.png" alt="갤럭시 S22 개발자 옵션에서 USB 디버깅을 켠 상태" width="390">
+
+## 3. Mobile Gateway에 SIM 등록하기
+
+1. [한국AI통신 콘솔](https://platform.koreaaitel.com/mobile-gateways)에서 조직을 선택하고 **실험실 → 모바일 게이트웨이 → 게이트웨이 등록**을 엽니다. 등록 토큰을 발급합니다.
+2. Linux 장비의 Mobile Gateway 관리 화면을 엽니다. 기본 주소는 같은 네트워크에서 `http://<게이트웨이-IP>:8088`입니다. 첫 등록 단계에 토큰을 입력해 조직에 연결합니다.
+3. **휴대폰 연결 → Android USB**를 선택합니다. 기기 목록에서 연결한 갤럭시를 골라 **이 기기 사용**을 누릅니다. 설정이 적용되면 **사용 중**으로 표시됩니다.
+
+![Mobile Gateway에서 Android USB를 선택하고 갤럭시가 사용 중인 화면](images/android-usb/gateway-usb.jpg)
+
+4. **번호 검증**을 열고, 이 갤럭시의 SIM에서 화면에 안내된 번호로 인증 코드를 문자로 보냅니다. **번호 검증 완료**가 표시되면 **서비스 시작**을 누릅니다.
+5. 관리 화면의 **서비스 → 동작 중**과 한국AI통신 콘솔의 모바일 게이트웨이 **활성** 상태를 확인합니다.
+
+![실제 번호를 공개하지 않은 SIM 번호 검증 완료 화면](images/android-usb/gateway-sim-verified.jpg)
+
+## 4. SIM 번호로 오는 전화를 AI 에이전트에 연결하기
+
+1. 게이트웨이를 등록한 조직에서 **전화번호 → 내 번호**를 열고 검증한 SIM 번호를 선택합니다.
+2. **수신 통화 → 받는 방식 → AI 에이전트**를 선택합니다.
+3. 전화를 받을 에이전트를 고르고 **저장**합니다. 새로고침해 선택이 유지되는지 확인합니다.
+
+![수신 통화의 AI 에이전트 설정 화면](images/android-usb/kat-inbound-agent.jpg)
+
+## 5. 실제 전화로 확인하기
+
+다른 전화기로 SIM 번호에 전화를 겁니다. 갤럭시에서 직접 받지 않은 상태로 발신 전화기에서 AI 첫인사가 들리는지 확인합니다. 짧은 문장을 말하고 AI에 되물어 양쪽 음성이 모두 전달되는지 확인합니다. 통화가 끝나면 **통화 기록**에서 해당 통화가 **완료**됐는지 확인합니다.
+
+실기기 시험에서는 AI가 자동으로 받았습니다. 발신자가 “시험 문구는 초록 사과입니다”라고 말하자 AI가 같은 과일을 답했고, 발신 전화기에서도 답변이 들렸습니다. 콘솔에 49초 통화가 완료로 기록됐으며 게이트웨이의 통화 채널도 정리됐습니다.
+
+![실제 착신 시험에서 발신자의 문구와 AI 답변이 기록된 전사](images/android-usb/kat-test-transcript.jpg)
+
+## 연결이 안 될 때
+
+| 증상 | 확인할 항목 |
+| --- | --- |
+| **휴대폰 연결**에 **Android USB**가 없음 | 게이트웨이 빌드에 Android USB가 포함돼 있는지 확인합니다. |
+| **Android USB**는 보이지만 기기가 없음 | 데이터 케이블, 갤럭시 잠금, USB 디버깅 승인 상태를 확인합니다. 게이트웨이가 사용하는 ADB 환경에서 `adb devices -l`을 실행했을 때 `unauthorized`라면 갤럭시에서 USB 디버깅 허용 창을 확인합니다. |
+| 갤럭시에 벨은 울리지만 AI가 받지 않음 | 게이트웨이의 **동작 중**, 콘솔의 **활성**, SIM 번호 검증, 해당 번호의 **수신 통화** 설정을 확인합니다. |
+| 통화는 받지만 한쪽 소리가 들리지 않음 | 실제 통화에서 첫인사와 사용자 음성 전사를 각각 확인합니다. **진단 로그**에서 USB 연결 상태를 확인하고 같은 기종과 펌웨어의 통화 오디오 지원 여부를 확인합니다. |

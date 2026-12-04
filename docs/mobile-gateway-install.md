@@ -2,6 +2,8 @@
 
 Bluetooth HFP(핸즈프리 통화)를 지원하는 휴대폰의 셀룰러 회선을 한국AI통신에 연결하는 방법입니다.
 
+Android USB 시험 빌드로 갤럭시를 연결하려면 [Android USB 설정 가이드](android-usb-setup.md)를 참고하세요.
+
 ## 준비물
 
 - Ubuntu 22.04 또는 Debian 12 `amd64`/`arm64` 장비
