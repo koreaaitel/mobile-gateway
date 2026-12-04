@@ -1,13 +1,13 @@
-# ClawOps Mobile Gateway 설치 가이드
+# 한국AI통신 Mobile Gateway 설치 가이드
 
-Bluetooth HFP(핸즈프리 통화)를 지원하는 휴대폰의 셀룰러 회선을 ClawOps에 연결하는 방법입니다.
+Bluetooth HFP(핸즈프리 통화)를 지원하는 휴대폰의 셀룰러 회선을 한국AI통신에 연결하는 방법입니다.
 
 ## 준비물
 
 - Ubuntu 22.04 또는 Debian 12 `amd64`/`arm64` 장비
 - BlueZ 지원 USB 블루투스 어댑터
 - Bluetooth HFP를 지원하고 셀룰러 통화가 가능한 휴대폰
-- ClawOps 계정
+- 한국AI통신 계정
 
 ## 1. 설치
 
@@ -23,12 +23,7 @@ curl -fsSL https://raw.githubusercontent.com/koreaaitel/mobile-gateway/main/scri
 curl -fsSL https://raw.githubusercontent.com/koreaaitel/mobile-gateway/main/scripts/install-release.sh | sudo VERSION=0.1.0 sh
 ```
 
-설치 상태를 확인합니다.
-
-```bash
-dpkg-query -W clawops-mobile-gateway
-sudo systemctl status clawops-agent --no-pager
-```
+설치가 끝나면 터미널에 표시된 관리 화면 주소를 확인합니다.
 
 ## 2. Mobile Gateway 화면 열기
 
@@ -42,14 +37,12 @@ http://<게이트웨이-IP>:8088
 
 Web UI는 현재 인증이 없으므로 인터넷에 직접 공개하지 마세요.
 
-## 3. ClawOps 등록 토큰 발급
+## 3. 한국AI통신 등록 토큰 발급
 
-1. [ClawOps 콘솔](https://platform.claw-ops.com)에 로그인합니다.
+1. [한국AI통신 콘솔](https://platform.koreaaitel.com)에 로그인합니다.
 2. 왼쪽 위에서 게이트웨이를 등록할 조직을 확인합니다.
 3. 왼쪽 드로어 아래의 **실험실 → 모바일 게이트웨이**를 누릅니다.
 4. **게이트웨이 등록**을 누릅니다.
-
-![실험실 조직의 모바일 게이트웨이 메뉴와 등록 버튼](./images/mobile-gateway-install/02-clawops-mobile-gateways.png)
 
 필요하면 **발신 DID**를 입력하고 **발급**을 누릅니다. SIM 번호는 이 입력란이 아니라 뒤의 Gateway 화면에 입력합니다.
 
@@ -59,19 +52,11 @@ Web UI는 현재 인증이 없으므로 인터넷에 직접 공개하지 마세�
 
 ![발급된 등록 토큰의 복사 버튼](./images/mobile-gateway-install/06-token-issued.png)
 
-## 4. Gateway를 ClawOps에 연결
+## 4. Gateway를 한국AI통신에 연결
 
-Mobile Gateway 상단의 **ClawOps 연결** 단계를 누르고 다음 값을 입력합니다.
+관리 화면에서 첫 번째 단계인 게이트웨이 등록을 열고, 콘솔에서 복사한 `mgw_...` 등록 토큰을 붙여넣습니다. 등록 버튼을 누른 뒤 **게이트웨이 요약**에서 연결 상태가 **연결됨**인지 확인합니다.
 
-| 입력란 | 값 |
-|---|---|
-| 등록 토큰 | ClawOps 콘솔에서 복사한 `mgw_...` 토큰 |
-| 서버 주소 | `https://api.claw-ops.com` |
-| 휴대폰 번호 | 연결할 셀룰러 회선 번호(선택) |
-
-**ClawOps에 연결**을 누르고 우측 **게이트웨이 요약**에서 ClawOps 상태가 **연결됨**으로 바뀌는지 확인합니다.
-
-![ClawOps 연결 입력란](./images/mobile-gateway-install/01-local-gateway-overview.jpg)
+![게이트웨이 등록 토큰 입력란](./images/mobile-gateway-install/01-local-gateway-overview.jpg)
 
 ## 5. 휴대폰 페어링
 
@@ -86,20 +71,20 @@ Mobile Gateway 상단의 **ClawOps 연결** 단계를 누르고 다음 값을 �
 
 휴대폰 MAC 주소는 페어링 후 프로비저닝 화면에 자동으로 입력됩니다.
 
-## 6. 프로비저닝과 시작
+## 6. 번호 검증과 서비스 시작
 
-화면 상단의 **장치 설정**을 누르고 값을 확인합니다.
+화면 상단에서 **번호 검증**을 열고 화면 안내에 따라 발신 번호를 확인합니다. 회선 설정을 직접 수정해야 할 때는 **고급 설정**을 열어 다음 값을 확인합니다.
 
 | 입력란 | 확인 방법 |
 |---|---|
 | 어댑터 MAC | `hciconfig hci0`의 `BD Address` |
 | 휴대폰 MAC | 페어링 후 자동 입력 |
 | HFP 포트 | `sdptool search --bdaddr <PHONE_MAC> HF`의 `Channel` |
-| 터널 IP | ClawOps 연결 후 자동 입력 |
-| Kamailio IP | ClawOps 연결 후 자동 입력 |
+| 터널 IP | 한국AI통신 연결 후 자동 입력 |
+| Kamailio IP | 한국AI통신 연결 후 자동 입력 |
 | 내 DID | 사용할 발신 번호 |
 
-1. **설정 저장**을 누릅니다.
+1. 고급 설정에서 값을 수정했다면 **설정 저장**을 누릅니다.
 2. 화면 상단의 **서비스 시작**을 누릅니다.
 3. **서비스 시작** 버튼을 누릅니다.
 4. 우측 **게이트웨이 요약**에서 서비스가 **동작 중**으로 바뀌는지 확인합니다.
@@ -114,14 +99,9 @@ Mobile Gateway 상단의 **ClawOps 연결** 단계를 누르고 다음 값을 �
 
 - 시스템: **정상**
 - 블루투스: 연결한 휴대폰 표시
-- ClawOps: **연결됨**
+- 게이트웨이 연결: **연결됨**
 - 서비스: **동작 중**
 
-문제가 있으면 화면 아래 로그 또는 다음 명령을 확인합니다.
+문제가 있으면 관리 화면의 **진단 로그**를 확인합니다.
 
-```bash
-sudo journalctl -u clawops-agent -n 100 --no-pager
-sudo journalctl -u clawops-asterisk -n 100 --no-pager
-```
-
-ClawOps 콘솔의 **실험실 → 모바일 게이트웨이**를 새로고침해 상태가 **활성**인지 확인하면 설치가 끝납니다.
+한국AI통신 콘솔의 **실험실 → 모바일 게이트웨이**를 새로고침해 상태가 **활성**인지 확인하면 설치가 끝납니다.
