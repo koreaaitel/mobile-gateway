@@ -3,7 +3,7 @@
 - source visual truth path: `/Users/ghyeok/.codex/generated_images/019f595b-57a6-7c11-a7f3-10400513b5b4/exec-58f5a052-c46b-4d0b-8e0a-584f32695175.png`
 - implementation screenshot path: `docs/design-audit/03-redesign-implementation.jpg`
 - viewports: 390 × 844, 768 × 1024, 1440 × 1024
-- state: 초기 설정, ClawOps 미연결, 블루투스 어댑터 없음, 서비스 정지
+- state: 초기 설정, 한국AI통신 미연결, 블루투스 어댑터 없음, 서비스 정지
 
 **Full-view comparison evidence**
 
