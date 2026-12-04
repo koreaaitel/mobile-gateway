@@ -15,18 +15,29 @@ var (
 	stateDir   = envOr("CLAWOPS_STATE", "/var/lib/clawops-gw/agent")
 )
 
+const usbDeviceMap = "android-usb-devices.json"
+
 // Provisioning 은 설정 템플릿의 {{PLACEHOLDER}} 를 채우는 값이다.
 type Provisioning struct {
-	AdapterMAC string `json:"adapter_mac"` // {{ADAPTER_MAC}}
-	PhoneMAC   string `json:"phone_mac"`   // {{PHONE_MAC}}
-	HFPPort    int    `json:"hfp_port"`    // {{HFP_PORT}}
-	TunnelIP   string `json:"tunnel_ip"`   // {{TUNNEL_IP}}
-	KamailioIP string `json:"kamailio_ip"` // {{KAMAILIO_IP}}
-	DID        string `json:"did"`         // {{MY_DID}}
+	PhoneTransport string `json:"phone_transport,omitempty"`
+	USBSerial      string `json:"usb_serial,omitempty"`
+	AdapterMAC     string `json:"adapter_mac"` // {{ADAPTER_MAC}}
+	PhoneMAC       string `json:"phone_mac"`   // {{PHONE_MAC}}
+	HFPPort        int    `json:"hfp_port"`    // {{HFP_PORT}}
+	TunnelIP       string `json:"tunnel_ip"`   // {{TUNNEL_IP}}
+	KamailioIP     string `json:"kamailio_ip"` // {{KAMAILIO_IP}}
+	DID            string `json:"did"`         // {{MY_DID}}
 }
 
+func (p Provisioning) usb() bool { return p.PhoneTransport == "usb" }
+
 func (p Provisioning) placeholders() map[string]string {
+	channel := "Mobile/phone/${EXTEN}"
+	if p.usb() {
+		channel = "AndroidUSB/phone/${EXTEN},60"
+	}
 	return map[string]string{
+		"PHONE_DIAL":  channel,
 		"ADAPTER_MAC": p.AdapterMAC,
 		"PHONE_MAC":   p.PhoneMAC,
 		"HFP_PORT":    strconv.Itoa(p.HFPPort),
@@ -39,16 +50,19 @@ func (p Provisioning) placeholders() map[string]string {
 // filled 는 아직 안 채워진 필드명들을 돌려준다(빈 값·0 포트).
 func (p Provisioning) missing() []string {
 	var m []string
-	for k, v := range map[string]string{
-		"adapter_mac": p.AdapterMAC, "phone_mac": p.PhoneMAC,
-		"tunnel_ip": p.TunnelIP, "kamailio_ip": p.KamailioIP, "did": p.DID,
-	} {
-		if strings.TrimSpace(v) == "" {
-			m = append(m, k)
+	fields := map[string]string{"tunnel_ip": p.TunnelIP, "kamailio_ip": p.KamailioIP, "did": p.DID}
+	if p.usb() {
+		fields["usb_serial"] = p.USBSerial
+	} else {
+		fields["adapter_mac"], fields["phone_mac"] = p.AdapterMAC, p.PhoneMAC
+		if p.HFPPort == 0 {
+			m = append(m, "hfp_port")
 		}
 	}
-	if p.HFPPort == 0 {
-		m = append(m, "hfp_port")
+	for key, value := range fields {
+		if strings.TrimSpace(value) == "" {
+			m = append(m, key)
+		}
 	}
 	return m
 }
@@ -96,17 +110,15 @@ func (c *ConfigManager) Save(p Provisioning) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := os.WriteFile(c.statePath(), b, 0o600); err != nil {
-		return nil, err
+	// Save incomplete setup progress without replacing the runnable dialplan.
+	var written []string
+	if len(p.missing()) == 0 {
+		written, err = renderProvisioning(sysconfDir, p)
+		if err != nil {
+			return written, err
+		}
 	}
-	// ⚠️ 값이 다 차기 전엔 렌더하지 않는다 — 빈 값으로 .conf 를 쓰면
-	//    (chan_mobile 의 address= 가 비는 식) clawops-asterisk 는 enable 되어 있으므로
-	//    재부팅 시 그 망가진 설정으로 기동을 시도한다. state.json 은 위에서 이미 저장했으므로
-	//    부분 진행은 그대로 보존된다.
-	if len(p.missing()) > 0 {
-		return nil, nil
-	}
-	return renderTemplates(sysconfDir, p.placeholders())
+	return written, os.WriteFile(c.statePath(), b, 0o600)
 }
 
 // LoadVerification 는 저장된 검증 상태를 읽는다(없으면 빈 값 = 아직 enroll 전).
@@ -134,9 +146,32 @@ func (c *ConfigManager) SaveVerification(v VerificationState) error {
 	return os.WriteFile(c.verificationPath(), b, 0o600)
 }
 
-// renderTemplates 는 dir 안의 모든 *.tmpl 을 치환 후 .tmpl 을 뗀 .conf 로 쓴다.
-// 예: chan_mobile.conf.tmpl → chan_mobile.conf
-func renderTemplates(dir string, vals map[string]string) ([]string, error) {
+func renderProvisioning(dir string, p Provisioning) ([]string, error) {
+	written, err := renderTemplatesForTransport(dir, p.placeholders(), p.usb())
+	if err != nil {
+		return written, err
+	}
+	deviceMap := filepath.Join(dir, usbDeviceMap)
+	if !p.usb() {
+		for _, name := range []string{"android_usb.conf", usbDeviceMap} {
+			if err := os.Remove(filepath.Join(dir, name)); err != nil && !os.IsNotExist(err) {
+				return written, err
+			}
+		}
+		return written, nil
+	}
+	data, err := json.Marshal(map[string]string{"phone": p.USBSerial})
+	if err != nil {
+		return written, err
+	}
+	if err := os.WriteFile(deviceMap, data, 0o600); err != nil {
+		return written, err
+	}
+	return append(written, deviceMap), nil
+}
+
+// Render each .tmpl to its corresponding .conf for the selected transport.
+func renderTemplatesForTransport(dir string, vals map[string]string, usb bool) ([]string, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return nil, err
@@ -146,12 +181,18 @@ func renderTemplates(dir string, vals map[string]string) ([]string, error) {
 		if e.IsDir() || !strings.HasSuffix(e.Name(), ".tmpl") {
 			continue
 		}
+		if e.Name() == "android_usb.conf.tmpl" && !usb {
+			continue
+		}
 		src := filepath.Join(dir, e.Name())
 		raw, err := os.ReadFile(src)
 		if err != nil {
 			return written, err
 		}
 		out := string(raw)
+		if usb && e.Name() == "chan_mobile.conf.tmpl" {
+			out = "[general]\ninterval=30\n"
+		}
 		for k, v := range vals {
 			out = strings.ReplaceAll(out, "{{"+k+"}}", v)
 		}

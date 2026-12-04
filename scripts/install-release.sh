@@ -72,7 +72,7 @@ ACTUAL=$(sha256sum "$TMP/$FILE" | awk '{print $1}')
 [ "$EXPECTED" = "$ACTUAL" ] || die "패키지 체크섬이 일치하지 않습니다."
 
 echo "패키지 검증 완료. 설치 중..."
-apt-get install -y "$TMP/$FILE"
+apt-get install -y --no-install-recommends "$TMP/$FILE"
 systemctl enable --now clawops-agent
 
 # 관리 화면 주소 안내 — 반드시 사설 LAN IP 를 고른다.

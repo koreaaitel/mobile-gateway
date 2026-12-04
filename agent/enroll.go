@@ -122,9 +122,14 @@ func (s *Server) handleEnroll(w http.ResponseWriter, r *http.Request) {
 	// 터널 값을 프로비저닝에 병합(asterisk 템플릿 렌더). BT 페어링 값은 그대로 둔다.
 	// DID 는 여기서 채우지 않는다 — 번호 소유 검증(Phase 4) 통과 시 서버가 확정한 번호로만 주입한다
 	// (msisdn 은 관측/표시용이라 신뢰 X). 검증 전엔 did 미설정 = provisioned=false = 서비스 시작 잠금.
+	s.provisionMu.Lock()
+	defer s.provisionMu.Unlock()
 	p := s.cfg.Load()
 	p.TunnelIP = resp.TunnelIP
 	p.KamailioIP = resp.KamailioIP
+	if p.usb() && resp.Verification.Nonce != "" {
+		p.DID = ""
+	}
 	rendered, cfgErr := s.cfg.Save(p)
 
 	// 검증 세션 저장(재로드 후에도 안내·폴링 유지). 이전 게이트웨이의 검증 캐시는 새 nonce 로 리셋.

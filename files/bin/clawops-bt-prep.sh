@@ -4,6 +4,7 @@
 #  (재부팅/어댑터 reset 시 초기화되므로 매 기동 전 clawops-asterisk.service 의
 #   ExecStartPre 로 호출된다. udev 규칙은 보조 경로.)
 set -e
+[ ! -f /etc/clawops-gw/asterisk/android-usb-devices.json ] || exit 0
 ADAPTER="${CLAWOPS_HCI:-hci0}"
 
 i=0

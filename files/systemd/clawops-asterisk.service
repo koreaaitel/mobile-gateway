@@ -1,13 +1,13 @@
 [Unit]
-Description=ClawOps Mobile Gateway (Asterisk + chan_mobile)
+Description=ClawOps Mobile Gateway (Asterisk)
 Documentation=https://platform.claw-ops.com/docs/
 # HCI 접근 + 터널 bind 순서 보장: 블루투스와 wg0 뒤에 기동.
 #  (transport-wg 가 터널 IP 에 bind 하므로 wg0 가 먼저 떠 있어야 bind 성공)
 #  ⚠️ bluetooth 는 Requires 가 아니라 Wants — Requires 면 bluetooth.service 가
 #     failed(동글 미장착/삐끗) 일 때 asterisk 를 강제 tear-down 해 게이트웨이 전체가 죽는다.
 #     Wants 면 chan_mobile 만 declined 되고 나머지(pjsip 트렁크 등)는 정상 상주.
-Wants=bluetooth.service network-online.target wg-quick@wg0.service
-After=bluetooth.service network-online.target wg-quick@wg0.service
+Wants=bluetooth.service network-online.target wg-quick@wg0.service clawops-android-usb.service
+After=bluetooth.service network-online.target wg-quick@wg0.service clawops-android-usb.service
 
 [Service]
 Type=exec

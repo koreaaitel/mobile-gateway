@@ -114,11 +114,59 @@ function discardConfigChanges() {
   setConfigEditing(false);
 }
 
+let usbListKey = "";
+
+async function configurePhone(transport, serial = "") {
+  const { ok, body } = await api("/api/phone", { method: "POST", body: JSON.stringify({ transport, serial }) });
+  if (!ok) return setMessage("#phone-mode-msg", body.error || "휴대폰 설정을 저장하지 못했습니다.", "error");
+  setMessage("#phone-mode-msg", "");
+  await refreshStatus();
+}
+
+$("#mode-bluetooth").addEventListener("click", () => configurePhone("bluetooth"));
+$("#mode-usb").addEventListener("click", () => configurePhone("usb"));
+
+function renderUSB(body) {
+  const selected = body.config?.provisioning?.usb_serial;
+  const devices = body.usb?.devices || [];
+  const key = JSON.stringify([selected, devices, body.usb?.available]);
+  if (key === usbListKey) return;
+  usbListKey = key;
+  const list = $("#usb-list");
+  list.replaceChildren();
+  if (!devices.length) {
+    const empty = document.createElement("p");
+    empty.textContent = body.usb?.available ? "연결된 USB 휴대폰을 기다리는 중입니다." : "ADB를 실행할 수 없습니다.";
+    list.append(empty);
+    return;
+  }
+  for (const device of devices) {
+    const label = document.createElement("p");
+    label.textContent = device.model || device.serial;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "btn";
+    button.disabled = device.state !== "device" || selected === device.serial;
+    button.textContent = device.state === "unauthorized" ? "휴대폰에서 디버깅 승인 필요"
+      : device.state !== "device" ? "연결 대기"
+      : selected === device.serial ? "사용 중" : "이 기기 사용";
+    button.addEventListener("click", () => configurePhone("usb", device.serial));
+    label.append(" ", button);
+    list.append(label);
+  }
+}
+
 function updateJourney(body) {
   const enrolled = Boolean(body.tunnel?.up || body.config?.provisioning?.tunnel_ip);
-  const paired = Boolean(body.bluetooth?.paired?.length);
+  const usb = body.config?.provisioning?.phone_transport === "usb";
+  const paired = usb ? Boolean(body.usb?.ready) : Boolean(body.bluetooth?.paired?.length);
+  $("#mode-usb").setAttribute("aria-pressed", String(usb));
+  $("#mode-bluetooth").setAttribute("aria-pressed", String(!usb));
+  $("#bluetooth-controls").hidden = usb;
+  $("#usb-controls").hidden = !usb;
+  if (usb) renderUSB(body);
   const provisioned = Boolean(body.config?.provisioned);
-  const running = body.service?.active === "active" && body.chan_mobile?.running;
+  const running = body.service?.active === "active" && (usb ? body.usb?.running : body.chan_mobile?.running);
   // "정상 운영" = 서비스가 떠 있는 것만으로는 부족하다. 번호 검증을 통과해(DID 확정) ClawOps 가
   // 이 게이트웨이를 인정하고, 터널이 실제로 붙어 있어야(핸드셰이크) 통화가 오간다.
   // 재등록하면 서버가 pending_verification 으로 되돌리므로 asterisk 가 옛 설정으로 계속
@@ -141,14 +189,14 @@ function updateJourney(body) {
   const next = !enrolled ? 0 : !paired ? 1 : !verified ? 2 : 3;
   const titles = [
     "ClawOps에 연결하세요",
-    "휴대폰을 페어링하세요",
+    usb ? "USB 휴대폰을 연결하세요" : "휴대폰을 페어링하세요",
     "발신 번호를 검증하세요",
     operational ? "게이트웨이가 동작 중입니다" : !provisioned ? "회선 정보를 확인하세요" : "서비스를 시작하세요",
   ];
   const copies = [
     "등록 토큰을 입력하면 다음 단계가 열립니다.",
     "휴대폰을 연결하면 번호 검증을 진행합니다.",
-    "페어링한 휴대폰에서 안내 문자를 보내면 번호가 확정됩니다.",
+    "연결한 휴대폰에서 안내 문자를 보내면 번호가 확정됩니다.",
     operational
       ? "설정을 수정하려면 고급 설정을 여세요."
       : !provisioned
@@ -207,16 +255,21 @@ async function refreshStatus() {
   const service = body.service?.active;
   const serviceLevel = service === "active" ? "ok" : service === "failed" ? "bad" : "";
   const bluetooth = body.bluetooth || {};
-  const bluetoothLevel = bluetooth.adapter_present ? (bluetooth.powered ? "ok" : "warn") : "bad";
+  const usb = body.config?.provisioning?.phone_transport === "usb";
+  const usbLabel = body.usb?.ready ? "연결됨" : "연결 대기";
+  const bluetoothLevel = usb ? (body.usb?.ready ? "ok" : "warn") :
+    bluetooth.adapter_present ? (bluetooth.powered ? "ok" : "warn") : "bad";
   // 헤더의 "시스템" 도 updateJourney 의 operational 과 같은 기준이어야 한다 —
   // 서비스만 떠 있고 검증/터널이 안 된 상태를 "정상" 이라 하면 안 된다.
-  const running = body.chan_mobile?.running && service === "active";
+  const running = (usb ? body.usb?.running : body.chan_mobile?.running) && service === "active";
   const healthy = running && verified && tunnelLinkFresh(body.tunnel);
 
   setLevel("#system-dot", healthy ? "ok" : body.config?.provisioned ? "warn" : "");
   $("#health").textContent = healthy ? "정상" : body.config?.provisioned ? "준비됨" : "설정 필요";
   setLevel("#bluetooth-dot", bluetoothLevel);
-  $("#bluetooth-health").textContent = bluetooth.adapter_present ? (bluetooth.powered ? "켜짐" : "꺼짐") : "어댑터 없음";
+  $("#phone-health-title").textContent = usb ? "Android USB" : "블루투스";
+  $("#phone-summary-title").textContent = usb ? "Android USB" : "블루투스";
+  $("#bluetooth-health").textContent = usb ? usbLabel : bluetooth.adapter_present ? (bluetooth.powered ? "켜짐" : "꺼짐") : "어댑터 없음";
   setLevel("#service-dot", serviceLevel);
   $("#service-health").textContent = service === "active" ? "동작 중" : service === "failed" ? "오류" : "정지됨";
 
@@ -235,7 +288,7 @@ async function refreshStatus() {
         : "터널 대기"
       : "미연결";
   setLevel("#summary-bt-dot", bluetoothLevel);
-  $("#summary-bt").textContent = bluetooth.paired?.length ? `휴대폰 ${bluetooth.paired.length}대` : bluetooth.powered ? "대기 중" : "사용 불가";
+  $("#summary-bt").textContent = usb ? usbLabel : bluetooth.paired?.length ? `휴대폰 ${bluetooth.paired.length}대` : bluetooth.powered ? "대기 중" : "사용 불가";
   setLevel("#summary-service-dot", serviceLevel);
   $("#summary-service").textContent = service === "active" ? "동작 중" : service === "failed" ? "오류" : "정지됨";
 

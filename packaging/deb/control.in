@@ -4,10 +4,10 @@ Architecture: @ARCH@
 Maintainer: ClawOps <hello@claw-ops.com>
 Section: comm
 Priority: optional
-Depends: libc6, libssl3, libxml2, libjansson4, libsqlite3-0, libedit2, libncursesw6, libcurl4, libsrtp2-1, libuuid1, libbluetooth3, bluez, wireguard-tools
-Description: ClawOps Mobile Gateway (Asterisk + chan_mobile)
- 블루투스(HFP)로 페어링한 휴대폰의 셀룰러 회선을 ClawOps SIP 로 브릿지하는
+Depends: libc6, libssl3 | libssl3t64, libxml2, libjansson4, libsqlite3-0, libedit2, libncursesw6, libcurl4 | libcurl4t64, libsrtp2-1, libuuid1, libbluetooth3, bluez, wireguard-tools, libxslt1.1, adb, python3, ca-certificates
+Description: ClawOps Mobile Gateway (Asterisk)
+ 블루투스(HFP) 또는 Android USB로 연결한 휴대폰의 셀룰러 회선을 ClawOps SIP로 브릿지하는
  게이트웨이. Asterisk 22.10.x + chan_mobile 를 /opt/clawops-gw 에 vendored 설치하고,
  WireGuard 터널로 ClawOps 미디어/시그널 평면에 IP 신뢰로 접속한다.
  .
- 설치 후 휴대폰 BT 페어링 + 터널 프로비저닝이 끝나야 서비스가 기동된다.
+ Android USB 모드는 Python 3.11 이상을 사용한다.

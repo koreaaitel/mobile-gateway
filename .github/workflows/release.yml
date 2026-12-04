@@ -60,6 +60,21 @@ jobs:
           outputs: type=local,dest=dist
           cache-from: type=gha,scope=${{ matrix.arch }}
           cache-to: type=gha,mode=max,scope=${{ matrix.arch }}
+      - name: Install and check package on Debian 12
+        run: |
+          docker run --rm -v "$PWD/dist:/dist:ro" debian:12-slim sh -eu -c '
+            export DEBIAN_FRONTEND=noninteractive
+            apt-get update -qq
+            apt-get install -y --no-install-recommends /dist/*.deb
+            /opt/clawops-gw/sbin/asterisk -V
+            test -f /usr/lib/systemd/system/clawops-android-usb.service
+            for module in chan_mobile chan_android_usb; do
+              ldd "/opt/clawops-gw/lib/asterisk/modules/$module.so" > /tmp/module-libraries
+              if grep -F "not found" /tmp/module-libraries; then exit 1; fi
+            done
+            adb version
+            python3 /opt/clawops-gw/lib/android-usb/asterisk-gateway.py --help >/dev/null
+          '
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: package-${{ matrix.arch }}

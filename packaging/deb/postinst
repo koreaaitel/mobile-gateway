@@ -49,7 +49,7 @@ case "$1" in
  ClawOps Mobile Gateway 설치 완료.
 
  ▶ 웹 관리 UI 로 프로비저닝하세요:  http://<이 박스 IP>:8088
-     - 블루투스 페어링 · 값 입력 → .conf 자동 렌더 · 서비스 시작/로그
+     - 블루투스 또는 Android USB 연결 · 값 입력 → .conf 자동 렌더 · 서비스 시작/로그
 
  (수동으로도 가능: /etc/clawops-gw/asterisk/*.tmpl 값 채워 .conf 저장 →
   wg-quick@wg0 → systemctl start clawops-asterisk)

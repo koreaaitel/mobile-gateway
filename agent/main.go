@@ -37,6 +37,7 @@ func main() {
 	mux.HandleFunc("GET /api/bluetooth/devices", srv.handleBTList)
 	mux.HandleFunc("POST /api/bluetooth/scan", srv.handleBTScan)
 	mux.HandleFunc("POST /api/bluetooth/pair", srv.handleBTPair)
+	mux.HandleFunc("POST /api/phone", srv.handlePhone)
 	mux.HandleFunc("GET /api/config", srv.handleConfigGet)
 	mux.HandleFunc("POST /api/config", srv.handleConfigSave)
 	mux.HandleFunc("POST /api/enroll", srv.handleEnroll)

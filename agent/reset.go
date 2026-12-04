@@ -42,6 +42,8 @@ func (s *Server) handleReset(w http.ResponseWriter, r *http.Request) {
 	// 본문은 선택 — 없으면 기본(신원 유지) 초기화.
 	_ = decodeJSONBody(r, &body)
 
+	s.provisionMu.Lock()
+	defer s.provisionMu.Unlock()
 	var steps []string
 
 	// ① 서비스 먼저 정지 — 옛 설정으로 통화가 이어지면 안 된다.
@@ -56,7 +58,7 @@ func (s *Server) handleReset(w http.ResponseWriter, r *http.Request) {
 		for _, e := range entries {
 			name := e.Name()
 			switch name {
-			case "chan_mobile.conf", "pjsip.conf", "extensions.conf":
+			case "chan_mobile.conf", "android_usb.conf", usbDeviceMap, "pjsip.conf", "extensions.conf":
 				if err := os.Remove(filepath.Join(sysconfDir, name)); err == nil {
 					steps = append(steps, "설정 삭제: "+name)
 				}

@@ -22,6 +22,39 @@ ARG PREFIX=/opt/clawops-gw
 ARG SYSCONFDIR=/etc/clawops-gw
 ARG LOCALSTATEDIR=/var/lib/clawops-gw
 
+# The build stage produces an architecture-independent Android DEX helper.
+FROM --platform=$BUILDPLATFORM ubuntu:22.04 AS usb-helper
+ARG ANDROID_USB_REV=52619eef875d0b16421e2a1e49b4375b851a6687
+ENV DEBIAN_FRONTEND=noninteractive
+ENV ANDROID_HOME=/opt/android-sdk
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates git wget unzip patch openjdk-17-jdk-headless
+WORKDIR /usb
+RUN git init -q \
+    && git remote add origin https://github.com/koreaaitel/chan-android-usb.git \
+    && git fetch --depth 1 origin "$ANDROID_USB_REV" \
+    && git checkout --detach FETCH_HEAD \
+    && test "$(git rev-parse HEAD)" = "$ANDROID_USB_REV"
+RUN --mount=type=cache,target=/var/cache/android-sdk,sharing=locked \
+    set -eux; \
+    cd /var/cache/android-sdk; \
+    test -s platform-36_r02.zip || wget -q https://dl.google.com/android/repository/platform-36_r02.zip; \
+    test -s build-tools_r36_linux.zip || wget -q https://dl.google.com/android/repository/build-tools_r36_linux.zip; \
+    printf '%s\n' '2c1a80dd4d9f0e6dd336ec603d9b5c55a6f576  platform-36_r02.zip' \
+        'b0b6376977657e8ad9b969bacf4093601da2c6fb  build-tools_r36_linux.zip' | sha1sum -c -; \
+    unzip -q platform-36_r02.zip -d /tmp/android-platform; \
+    unzip -q build-tools_r36_linux.zip -d /tmp/android-build-tools; \
+    mkdir -p "$ANDROID_HOME/platforms/android-36" "$ANDROID_HOME/build-tools"; \
+    cp "$(find /tmp/android-platform -name android.jar -print -quit)" "$ANDROID_HOME/platforms/android-36/"; \
+    mv "$(dirname "$(find /tmp/android-build-tools -name d8 -print -quit)")" "$ANDROID_HOME/build-tools/36.0.0"; \
+    export JAVA_HOME="$(dirname "$(dirname "$(readlink -f "$(command -v javac)")")")"; \
+    sh /usb/build-audio.sh; \
+    install -d /usb-assets; \
+    install -m0644 /usb/asterisk-gateway.py /usb/usb_control.py /usb/sms_gateway.py \
+        /usb/.build/PhoneBridge/android/helper/phonebridge-helper.jar /usb-assets/; \
+    install -m0644 /usb/LICENSE /usb/LICENSES/GPL-2.0-only.txt /usb/THIRD_PARTY_NOTICES.md /usb-assets/; \
+    install -m0644 /usb/.build/PhoneBridge/LICENSE-MIT /usb-assets/PhoneBridge-LICENSE-MIT
+
 # ── Stage 1: builder ─────────────────────────────────────────────────────────
 FROM ${BUILD_BASE} AS builder
 ARG ASTERISK_VERSION
@@ -41,7 +74,7 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
       build-essential wget ca-certificates pkg-config patch \
       libxml2-dev libncurses-dev libsqlite3-dev libssl-dev uuid-dev \
       libjansson-dev libedit-dev libcurl4-openssl-dev libsrtp2-dev \
-      libbluetooth-dev
+      libbluetooth-dev libxslt1-dev
 
 WORKDIR /usr/src
 # 소스 tarball 캐시 마운트 — 재빌드 시 재다운로드 회피(아키텍처 무관 소스라 양 아키텍처가 공유).
@@ -63,6 +96,7 @@ WORKDIR /usr/src/asterisk-${ASTERISK_VERSION}
 # Preserve full Bluetooth SCO packets before Asterisk packetizes the received PCM.
 COPY build/patches/chan-mobile-sco-rx.patch /tmp/chan-mobile-sco-rx.patch
 RUN patch --batch --fuzz=0 -p1 < /tmp/chan-mobile-sco-rx.patch
+COPY --from=usb-helper /usb/asterisk/chan_android_usb.c channels/chan_android_usb.c
 
 # vendored prefix + bundled pjproject(2.17).
 RUN ./configure \
@@ -82,6 +116,7 @@ RUN ./configure \
 RUN make menuselect.makeopts \
     && menuselect/menuselect --disable BUILD_NATIVE menuselect.makeopts \
     && { menuselect/menuselect --enable chan_mobile menuselect.makeopts || true; } \
+    && menuselect/menuselect --enable chan_android_usb menuselect.makeopts \
     && menuselect/menuselect --check-deps menuselect.makeopts
 
 # pjproject(bundled) 는 -j 병렬 시 libpjnath.a 레이스 → third-party 만 -j1, 본체는 -j.
@@ -92,7 +127,7 @@ RUN make -C third-party -j1 \
 
 # chan_mobile.so 강검증 — 없으면 여기서 빌드 실패시켜 조기 발견.
 RUN test -f "/stage${PREFIX}/lib/asterisk/modules/chan_mobile.so" \
-    || (echo "!! chan_mobile.so 누락 — libbluetooth-dev/menuselect 확인" && exit 1)
+    && test -f "/stage${PREFIX}/lib/asterisk/modules/chan_android_usb.so"
 
 # ── Stage 1b: agent-builder (Go control-agent + embed Web UI) ────────────────
 #  BUILDPLATFORM 에서 네이티브로 돌려 GOARCH 로 크로스컴파일 → QEMU 에뮬 회피.
@@ -120,13 +155,14 @@ COPY --from=builder /stage /pkgroot
 COPY packaging/deb/ /debian-meta/
 COPY files/ /files/
 COPY --from=agent-builder /out/clawops-agent /agent-bin/clawops-agent
+COPY --from=usb-helper /usb-assets /pkgroot${PREFIX}/lib/android-usb
 
 RUN set -eux; \
-    install -d /pkgroot/lib/systemd/system /pkgroot/lib/udev/rules.d \
+    install -d /pkgroot/usr/lib/systemd/system /pkgroot/usr/lib/udev/rules.d \
               /pkgroot/usr/local/bin "/pkgroot${PREFIX}/bin" \
               "/pkgroot${SYSCONFDIR}/asterisk" /pkgroot/DEBIAN /out; \
-    cp /files/systemd/*.service /pkgroot/lib/systemd/system/; \
-    cp /files/udev/*.rules      /pkgroot/lib/udev/rules.d/; \
+    cp /files/systemd/*.service /pkgroot/usr/lib/systemd/system/; \
+    cp /files/udev/*.rules      /pkgroot/usr/lib/udev/rules.d/; \
     cp /files/bin/*.sh          /pkgroot/usr/local/bin/; chmod 0755 /pkgroot/usr/local/bin/*.sh; \
     install -m0755 /agent-bin/clawops-agent "/pkgroot${PREFIX}/bin/clawops-agent"; \
     # 템플릿은 astetcdir(sysconfdir/asterisk) 에 둔다 — asterisk 가 실제로 읽는 위치.
@@ -134,6 +170,7 @@ RUN set -eux; \
     # Provisioned configs belong to the gateway, not to the package. \
     rm -f "/pkgroot${SYSCONFDIR}/asterisk/chan_mobile.conf" \
           "/pkgroot${SYSCONFDIR}/asterisk/pjsip.conf" \
+          "/pkgroot${SYSCONFDIR}/asterisk/android_usb.conf" \
           "/pkgroot${SYSCONFDIR}/asterisk/extensions.conf"; \
     sed -e "s/@VERSION@/${PKG_VERSION}/" -e "s/@ARCH@/${TARGETARCH}/" \
         /debian-meta/control.in > /pkgroot/DEBIAN/control; \

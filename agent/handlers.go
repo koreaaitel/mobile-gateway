@@ -4,17 +4,20 @@ import (
 	"encoding/json"
 	"net/http"
 	"strconv"
+	"sync"
 )
 
 type Server struct {
-	sys *System
-	cfg *ConfigManager
+	sys         *System
+	cfg         *ConfigManager
+	provisionMu sync.Mutex
 }
 
 // ── /api/status ──────────────────────────────────────────────────
 
 type StatusResponse struct {
 	Service    ServiceStatus    `json:"service"`
+	USB        *USBStatus       `json:"usb,omitempty"`
 	Bluetooth  BTStatus         `json:"bluetooth"`
 	Tunnel     TunnelStatus     `json:"tunnel"`
 	ChanMobile ChanMobileStatus `json:"chan_mobile"`
@@ -30,11 +33,22 @@ type ConfigState struct {
 func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
 	p := s.cfg.Load()
 	missing := p.missing()
+	var usb *USBStatus
+	var bluetooth BTStatus
+	var phoneStatus ChanMobileStatus
+	if p.usb() {
+		status := s.sys.usbStatus(p.USBSerial)
+		usb = &status
+	} else {
+		bluetooth = s.sys.BTStatus()
+		phoneStatus = s.sys.ChanMobileStatus()
+	}
 	writeJSON(w, http.StatusOK, StatusResponse{
 		Service:    s.sys.ServiceStatus(),
-		Bluetooth:  s.sys.BTStatus(),
+		USB:        usb,
+		Bluetooth:  bluetooth,
 		Tunnel:     s.sys.TunnelStatus(),
-		ChanMobile: s.sys.ChanMobileStatus(),
+		ChanMobile: phoneStatus,
 		Config: ConfigState{
 			Provisioning: p,
 			Missing:      missing,
@@ -80,11 +94,27 @@ func (s *Server) handleVerification(w http.ResponseWriter, r *http.Request) {
 
 	// verified → 검증 번호를 DID 로 1회 주입 + 템플릿 렌더(이후 서비스 시작 가능).
 	if vs.Status == "verified" && vs.VerifiedNumber != "" {
+		s.provisionMu.Lock()
+		defer s.provisionMu.Unlock()
+		if s.cfg.LoadVerification().Nonce != v.Nonce {
+			writeJSON(w, http.StatusOK, map[string]any{"state": "pending"})
+			return
+		}
 		p := s.cfg.Load()
+		if p.usb() && p.USBSerial == "" {
+			base["state"] = "pending"
+			writeJSON(w, http.StatusOK, base)
+			return
+		}
 		p.DID = vs.VerifiedNumber
-		if _, err := s.cfg.Save(p); err == nil {
-			v.VerifiedNumber = vs.VerifiedNumber
-			_ = s.cfg.SaveVerification(v)
+		if _, err := s.cfg.Save(p); err != nil {
+			writeErr(w, http.StatusInternalServerError, "검증된 회선 설정을 저장하지 못했습니다.")
+			return
+		}
+		v.VerifiedNumber = vs.VerifiedNumber
+		if err := s.cfg.SaveVerification(v); err != nil {
+			writeErr(w, http.StatusInternalServerError, "번호 검증 상태를 저장하지 못했습니다.")
+			return
 		}
 	}
 
@@ -110,6 +140,12 @@ func (s *Server) handleBTPair(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.MAC == "" {
 		writeErr(w, http.StatusBadRequest, "mac 필요")
+		return
+	}
+	s.provisionMu.Lock()
+	defer s.provisionMu.Unlock()
+	if s.cfg.Load().usb() {
+		writeErr(w, http.StatusConflict, "현재 Android USB 모드입니다.")
 		return
 	}
 	out, ok := s.sys.Pair(body.MAC)
@@ -163,6 +199,13 @@ func (s *Server) handleConfigSave(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "잘못된 JSON")
 		return
 	}
+	s.provisionMu.Lock()
+	defer s.provisionMu.Unlock()
+	current := s.cfg.Load()
+	p.PhoneTransport, p.USBSerial = current.PhoneTransport, current.USBSerial
+	if current.usb() {
+		p.DID = current.DID
+	}
 	written, err := s.cfg.Save(p)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
@@ -180,6 +223,15 @@ func (s *Server) handleService(w http.ResponseWriter, r *http.Request) {
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		writeErr(w, http.StatusBadRequest, "action 필요")
 		return
+	}
+	s.provisionMu.Lock()
+	defer s.provisionMu.Unlock()
+	if body.Action == "start" || body.Action == "restart" {
+		p := s.cfg.Load()
+		if p.usb() && (len(p.missing()) != 0 || !s.sys.usbStatus(p.USBSerial).Ready) {
+			writeErr(w, http.StatusConflict, "선택한 USB 휴대폰 연결과 번호 검증을 확인하세요.")
+			return
+		}
 	}
 	out, ok := s.sys.ServiceAction(body.Action)
 	writeJSON(w, statusFor(ok), map[string]any{"ok": ok, "output": out})
