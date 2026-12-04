@@ -16,8 +16,16 @@ mkdir "$scratch/classes" "$scratch/dex"
 platform="$ANDROID_HOME/platforms/android-36/android.jar"
 tools="$ANDROID_HOME/build-tools/36.0.0"
 
+# Keep the bundled package independent of the standalone APK installed on the same phone.
+sed 's/dev.clawcall.usbsms.pdu/com.koreaaitel.gateway.callerid.pdu/g' \
+    "$driver/android-sms/src/dev/clawcall/usbsms/MmsFileProvider.java" > "$scratch/MmsFileProvider.java"
+set --
+for class in IncomingCaller IncomingSms LmsPdu MmsInbox SentSms SmsStore UsbSmsProvider; do
+    set -- "$@" "$driver/android-sms/src/dev/clawcall/usbsms/$class.java"
+done
 javac --release 11 -classpath "$platform" -d "$scratch/classes" \
-    "$driver/android-sms/src/dev/clawcall/usbsms/IncomingCaller.java" "$root/CallerIdProvider.java" "$root/ActivateActivity.java"
+    "$@" \
+    "$scratch/MmsFileProvider.java" "$root/CallerIdProvider.java" "$root/ActivateActivity.java"
 "$tools/d8" --min-api 31 --lib "$platform" --output "$scratch/dex" \
     "$scratch/classes/dev/clawcall/usbsms/"*.class
 # The APK has no resources of its own. Link the manifest with the framework

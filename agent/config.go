@@ -71,6 +71,7 @@ func (p Provisioning) missing() []string {
 // 폴링에 필요한 api_base 를 보관해, UI 재로드 후에도 "070 에 CODE 보내기" 안내와 상태 폴링을 잇는다.
 type VerificationState struct {
 	Nonce          string `json:"nonce"`
+	USBToken       string `json:"usb_token,omitempty"`
 	ReceiveNumber  string `json:"receive_number"`
 	APIBase        string `json:"api_base"`
 	VerifiedNumber string `json:"verified_number,omitempty"` // verified 확인 시 캐시(DID 1회 주입 가드).

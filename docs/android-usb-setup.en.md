@@ -58,6 +58,16 @@ When upgrading an existing gateway, restart the service before verifying caller 
 
 ![A managed AI agent selected as the incoming route](images/android-usb/kat-inbound-agent.jpg)
 
+## Place calls and send messages through the API
+
+Register and verify the SIM over Android USB with a gateway package and platform that support the API integration. If the gateway was enrolled with an older package, enroll again with a new token.
+
+1. Pass the verified SIM number as \`From\` and a domestic number as \`To\` to \`POST /v1/accounts/{accountId}/calls\`. The existing agent, call flow, call status, and hangup interfaces apply.
+2. In **Phone connection → Android USB**, select the option to allow SMS and LMS sending and forwarding of incoming messages to KoreaAITel. Select **Install app and grant permissions**, then check that SMS access is granted. On dual-SIM phones, select the verified SIM as the default for calls and texts.
+3. Register the verified SIM as an approved SMS sender in the console. Send through \`POST /v1/accounts/{accountId}/messages\` with \`From\`, \`To\`, and \`Body\`. Use SMS or text-only LMS with no subject or attachment.
+4. Incoming SMS and LMS appear in the console and Messages API. The existing \`message.received\` webhook applies. Android send success represents carrier acceptance, and recipient delivery is a separate outcome.
+
+
 ## 5. Verify with a live call
 
 Leave the Galaxy plugged in and call its SIM number from another phone. Let the AI answer and listen for its greeting on the calling phone. Say a short test phrase and ask the agent to repeat it. When the call ends, verify that the console marks it **Completed** and that its channels have cleared in local Asterisk.

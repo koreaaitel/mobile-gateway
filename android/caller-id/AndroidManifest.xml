@@ -1,6 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.koreaaitel.gateway.callerid">
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <uses-permission android:name="android.permission.READ_CALL_LOG" />
+    <uses-permission android:name="android.permission.SEND_SMS" />
+    <uses-permission android:name="android.permission.RECEIVE_SMS" />
+    <uses-permission android:name="android.permission.READ_SMS" />
     <uses-feature android:name="android.hardware.telephony" android:required="true" />
     <application android:label="한국AI통신 발신번호" android:allowBackup="false">
         <activity android:name="dev.clawcall.usbsms.ActivateActivity"
@@ -13,5 +16,16 @@
         <provider android:name="dev.clawcall.usbsms.CallerIdProvider"
             android:authorities="com.koreaaitel.gateway.callerid.bridge"
             android:exported="true" android:permission="android.permission.DUMP" />
+        <receiver android:name="dev.clawcall.usbsms.IncomingSms" android:exported="true"
+            android:permission="android.permission.BROADCAST_SMS">
+            <intent-filter><action android:name="android.provider.Telephony.SMS_RECEIVED" /></intent-filter>
+        </receiver>
+        <receiver android:name="dev.clawcall.usbsms.SentSms" android:exported="false" />
+        <provider android:name="dev.clawcall.usbsms.UsbSmsProvider"
+            android:authorities="com.koreaaitel.gateway.callerid.messages"
+            android:exported="true" android:permission="android.permission.DUMP" />
+        <provider android:name="dev.clawcall.usbsms.MmsFileProvider"
+            android:authorities="com.koreaaitel.gateway.callerid.pdu"
+            android:exported="false" android:grantUriPermissions="true" />
     </application>
 </manifest>

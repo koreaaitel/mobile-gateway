@@ -47,6 +47,7 @@ type enrollRequest struct {
 // enrollResponse 는 ClawOps enroll API 응답. 내부 주소는 전부 여기서 온다.
 type enrollResponse struct {
 	TunnelIP     string `json:"tunnelIp"`
+	USBToken     string `json:"usbToken"`
 	TunnelCIDR   string `json:"tunnelCidr"`
 	KamailioIP   string `json:"kamailioIp"`
 	RTPEngineIP  string `json:"rtpengineIp"`
@@ -134,11 +135,15 @@ func (s *Server) handleEnroll(w http.ResponseWriter, r *http.Request) {
 
 	// 검증 세션 저장(재로드 후에도 안내·폴링 유지). 이전 게이트웨이의 검증 캐시는 새 nonce 로 리셋.
 	if resp.Verification.Nonce != "" {
-		_ = s.cfg.SaveVerification(VerificationState{
+		verifyErr := s.cfg.SaveVerification(VerificationState{
 			Nonce:         resp.Verification.Nonce,
 			ReceiveNumber: resp.Verification.ReceiveNumber,
 			APIBase:       apiBase,
+			USBToken:      resp.USBToken,
 		})
+		if cfgErr == nil {
+			cfgErr = verifyErr
+		}
 	}
 
 	enrolled := upOK && cfgErr == nil
@@ -202,7 +207,7 @@ func pollVerificationStatus(apiBase, nonce string) (verificationStatusResp, int,
 
 // callEnrollAPI 는 ClawOps enroll 엔드포인트를 호출한다.
 func callEnrollAPI(apiBase, token, pubkey string) (enrollResponse, int, error) {
-	body, _ := json.Marshal(map[string]string{"wgPubkey": pubkey})
+	body, _ := json.Marshal(map[string]any{"wgPubkey": pubkey, "androidUsb": true})
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, apiBase+"/v1/mobile-gateways/enroll", bytes.NewReader(body))

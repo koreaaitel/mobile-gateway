@@ -137,7 +137,7 @@ async function checkCallerID(install = false) {
   $("#caller-id-check").disabled = true;
   setMessage("#caller-id-result", install ? "보조 앱 설치 및 권한 설정 중…" : "권한 확인 중…");
   try {
-    const options = install ? { method: "POST", body: JSON.stringify({ confirm: true }) } : undefined;
+    const options = install ? { method: "POST", body: JSON.stringify({ confirm: true, sms: $("#usb-sms-permissions").checked }) } : undefined;
     const { ok, body } = await api("/api/phone/caller-id", options);
     if (serial !== callerIDDevice) return;
     if (!ok) return setMessage("#caller-id-result", body.error || "발신번호 설정을 확인하지 못했습니다.", "error");
@@ -145,7 +145,7 @@ async function checkCallerID(install = false) {
     if (!body.bundled) return setMessage("#caller-id-result", "보조 앱이 포함된 게이트웨이 패키지가 필요합니다.", "error");
     if (!body.installed) return setMessage("#caller-id-result", "보조 앱 설치 전");
     if (!body.readable) return setMessage("#caller-id-result", "보조 앱의 권한 상태에 접근할 수 없습니다. 갤럭시의 연결 상태를 확인하세요.", "error");
-    const message = `전화 권한 ${body.phone ? "허용됨" : "미허용"} · 통화기록 권한 ${body.call_log ? "허용됨" : "미허용"}`;
+    const message = `전화 권한 ${body.phone ? "허용됨" : "미허용"} · 통화기록 권한 ${body.call_log ? "허용됨" : "미허용"} · 문자 권한 ${body.sms ? "허용됨" : "미허용"}`;
     setMessage("#caller-id-result", message, body.phone && body.call_log ? "ok" : "error");
   } catch {
     if (serial === callerIDDevice) setMessage("#caller-id-result", "게이트웨이 연결을 확인하고 다시 시도하세요.", "error");

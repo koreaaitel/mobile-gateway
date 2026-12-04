@@ -10,6 +10,7 @@
 package main
 
 import (
+	"context"
 	"embed"
 	"io/fs"
 	"log"
@@ -30,6 +31,8 @@ func main() {
 	}
 
 	srv := &Server{sys: NewSystem(), cfg: NewConfigManager()}
+
+	go srv.syncUSBMessages(context.Background())
 
 	mux := http.NewServeMux()
 	// API
